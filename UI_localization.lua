@@ -146,6 +146,20 @@
 	-- World Map
 	GATHERER_FILTERDM_TEXT		= "Filters"
 	GATHERER_FILTERDM_TIP		= "Modify item filters."
+	GATHERER_NODEFILTERS_BUTTON	= "Node filters..."
+	GATHERER_NODEFILTERS_TITLE	= "Gatherer: Node filters"
+	GATHERER_NODEFILTERS_HERBS	= "Herbs"
+	GATHERER_NODEFILTERS_ORE	= "Ore"
+	GATHERER_NODEFILTERS_FISH	= "Fish"
+	GATHERER_NODEFILTERS_OTHER	= "Chests / other"
+	GATHERER_NODEFILTERS_MAP	= "Map"
+	GATHERER_NODEFILTERS_MINIMAP	= "Mini"
+	GATHERER_NODEFILTERS_SHOW_ALL	= "Show all"
+	GATHERER_NODEFILTERS_HIDE_ALL	= "Hide all"
+	GATHERER_NODEFILTERS_SHOW	= "Show"
+	GATHERER_NODEFILTERS_HIDE	= "Hide"
+	GATHERER_NODEFILTERS_SORT_SKILL	= "Sort: gathering skill"
+	GATHERER_NODEFILTERS_SORT_NAME	= "Sort: name"
 
 	-- Bindings
 	BINDING_HEADER_GATHERER_BINDINGS_HEADER		= "Gatherer";
@@ -161,7 +175,7 @@
 	GathererHelp[2] ="|cffff7f3fQuick Menu:|r\n\nAllows fast access to basic display filters (minimap, world map, herbs, ores and treasures) as well as access to the statistic dialogs (see help pages on Report and Search).\n\nClicking on the menu title will bring up the configuration dialog.\n";
 	GathererHelp[3] ="|cffff7f3fMinimap:|r\n\nThe minimap will display icons for the closest gathers (25 max, according to filters, number of gather to show, max distance to consider, etc.).\n\nMousing over these icons will bring up a tooltip detailing the gatherable name, the number of time a successful gather was performed there and the distance to it from current position (in units and time to get there in a straight line at standard running speed).\n";
 	GathererHelp[4] ="|cffff7f3fWorld Map:|r\n\nThe World Map will display icons for all gathered items in the selected zone (400 max, according to selected filters, etc.).\n\nSince having a great number of items to display may cause lag while trying to access the map, by default the items are shown (there is a toggle in the Filters option tab not to display them all the time, it enables a Show Items button on the world map).\n\nThe World Map also allows access to the Node Editor to do some basic manipulation on the Database, by alt-right clicking on a node.\n";
-	GathererHelp[5] ="|cffff7f3fOptions Dialog:|r\n\nThe option dialog is divided in 3 tabs: Filters, Globals, Quick Menu\n\n|cffff7f3fFilters Tab|r deals with filters related option (including control for the Show/Hide button on the World Map).\n\n|cffff7f3fGlobals Tab|r handles options related to core Gatherer functionnality (most of these are also availale though command line).\n\n|cffff7f3fQuick Menu Tab|r controls the behaviour of the quick menu from the minimap icon (including icon position and show/hide control).\n";
+	GathererHelp[5] ="|cffff7f3fOptions Dialog:|r\n\nThe option dialog is divided in 3 tabs: Filters, Globals, Quick Menu\n\n|cffff7f3fFilters Tab|r deals with filters related option (including control for the Show/Hide button on the World Map). Open Node filters here to select which individual nodes appear on the World Map and minimap.\n\n|cffff7f3fGlobals Tab|r handles options related to core Gatherer functionnality (most of these are also availale though command line).\n\n|cffff7f3fQuick Menu Tab|r controls the behaviour of the quick menu from the minimap icon (including icon position and show/hide control).\n";
 	GathererHelp[6] ="|cffff7f3fZone Rematch Dialog:|r\n\nThis is mainly a facility for localized WoW clients in which the zone name translations were not complete by the time of the official WoW release.\n\nWhen zone names are changed, zone indexes change too because they are sorted alphabetically.\nThis facility provides transition matrixes to fix these indexes by selecting a Source Zone order (ie. previous one) and a Destination Zone order (ie. current one) identified by the WoW version and prefixed by WoW client language (the fix item checkbox allows item names that have been changed to be fixed).\n\nThis also allows global manipulation of the database, such as changing it's format, this is done with any selected source and destination zone order, for non-localized clients an identify matrix should be used (ie. same source and destination order).\n\n|cffff7f3fDatabase is modified, so keep a backup of your data, just in case.|r\n";
 	GathererHelp[7] ="|cffff7f3fReport Dialog:|r\n\nIn this dialog you can display the items you have collected in the various zones (one zone at a time) for a quick overview.\n\nYou can click on the various column headings to sort (and reverse sort) the display according to that column contents.\n\nMost of the columns are self-explanatory, except for the ones detailed below:\n|cffff7f3fType %:|r\n  Percentage of the ressource compared to number of recorded gather of the same type in zone.\n\n|cffff7f3fDensity %:|r\n  Percentage of the ressource compared to number of recorded gather of the same item worldwide.\n";
 	GathererHelp[8] ="|cffff7f3fSearch Dialog:|r\n\nIn this dialog you can specify an item and display the various zones in which it has already been gathered.\n\nYou can click on the various column headings to sort (and reverse sort) the display according to that column contents.\n\nMost of the columns are self-explanatory, except for the ones detailed below:\n|cffff7f3fNode %:|r\n  Percentage of the ressource compared to the number of nodes in zone.\n\n|cffff7f3fDensity %:|r\n  Percentage of the ressource compared to total matching nodes worldwide.\n";
@@ -339,6 +353,21 @@ end
 
 if GetLocale() == "ruRU" then
 -- Version : Russian ( by Maus ) edit by CFM
+	GATHERER_NODEFILTERS_BUTTON	= "Фильтры узлов..."
+	GATHERER_NODEFILTERS_TITLE	= "Gatherer: фильтры узлов"
+	GATHERER_NODEFILTERS_HERBS	= "Травы"
+	GATHERER_NODEFILTERS_ORE	= "Руда"
+	GATHERER_NODEFILTERS_FISH	= "Рыба"
+	GATHERER_NODEFILTERS_OTHER	= "Сундуки / прочее"
+	GATHERER_NODEFILTERS_MAP	= "Карта"
+	GATHERER_NODEFILTERS_MINIMAP	= "Мини"
+	GATHERER_NODEFILTERS_SHOW_ALL	= "Показать всё"
+	GATHERER_NODEFILTERS_HIDE_ALL	= "Скрыть всё"
+	GATHERER_NODEFILTERS_SHOW	= "Показать"
+	GATHERER_NODEFILTERS_HIDE	= "Скрыть"
+	GATHERER_NODEFILTERS_SORT_SKILL	= "Сортировка: по навыку"
+	GATHERER_NODEFILTERS_SORT_NAME	= "Сортировка: по названию"
+
 	-- Quick Menu
 	GATHERER_TEXT_TITLE_BUTTON		= "Настройки Gatherer";
 
@@ -492,7 +521,7 @@ if GetLocale() == "ruRU" then
 	GathererHelp[2] ="|cffff7f3fБыстрое меню:|r\n\nБыстрый доступ к основным фильтрам (мини-карта, карта мира, травы, руда и сокровища), а так же доступ к статичным диалогам.\n";
 	GathererHelp[3] ="|cffff7f3fМини-карта:|r\n\nОтображение ближайших собранных объектов на мини-карте (максимум 25, в зависимости от настроек).\n";
 	GathererHelp[4] ="|cffff7f3fКарта мира:|r\n\nОтображение собранных объектов на карте мира (максимум 400 объектов, в зависимости от настроек).\n\nТак же, на карте мира возможен доступ к редактору объекта, нажав Alt+ПКМ на выбранном объекте.\n";
-	GathererHelp[5] ="|cffff7f3fДиалог опций:|r\n\nВ диалоге опций, вы можете редактировать отображение объектов, скрывать/показывать, их масштаб и многое другое.\n";
+	GathererHelp[5] ="|cffff7f3fДиалог опций:|r\n\nВ диалоге опций можно настраивать отображение объектов и их масштаб. На вкладке фильтров откройте «Фильтры узлов», чтобы отдельно выбрать отображение каждого типа узлов на карте мира и мини-карте.\n";
 	GathererHelp[6] ="|cffff7f3fДиалог отчета:|r\n\nВ этом диалоге, вы можете отобразить для быстрого просмотра уже собранные объекты, в различных зонах. Так же вы можете отсортировать их.\n";
 	GathererHelp[7] ="|cffff7f3fДиалог поиска:|r\n\nВ этом диалоге, вы можете указать необходимый вам объект и просмотреть в каких зонах вы уже его собирали.\n";
 	GathererHelp[8] ="|cffff7f3fРедактор объектов:|r\n\nВ этом диалоге вы можете редактировать объект, нажав на нем Alt+ПКМ. Вы можете изменить имя объекта, его иконку и много другое.\n";

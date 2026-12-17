@@ -7,7 +7,7 @@ fixedItemCount = 0;
 gathererFixItems = 0;
 
 -- Number of buttons for the menu defined in the XML file.
-GathererUI_NUM_BUTTONS = 7;
+GathererUI_NUM_BUTTONS = 8;
 
 -- Constants used in determining menu width/height.
 GathererUI_BORDER_WIDTH = 15;
@@ -15,6 +15,7 @@ GathererUI_BUTTON_HEIGHT = 12;
 GATHERERUI_SUBFRAMES = { "GathererUI_FiltersOptionsBorderFrame",
 						 "GathererUI_GathererOptionsBorderFrame",
 						 "GathererUI_DisplayOptionsBorderFrame" };
+local nodeFilterWindowInitialized = false;
 
 -- List of toggles to display.
 GathererUI_QuickMenu = {
@@ -25,6 +26,7 @@ GathererUI_QuickMenu = {
 	{name=GATHERER_TEXT_TOGGLE_TREASURE, option="treasure"},
 	{name=GATHERER_TEXT_TOGGLE_REPORT, option="report" },
 	{name=GATHERER_TEXT_TOGGLE_SEARCH, option="search" },
+	{name=GATHERER_NODEFILTERS_BUTTON, option="nodefilters" },
 };
 
 
@@ -41,6 +43,8 @@ function GathererUI_OnLoad()
 	SLASH_GathererUI_SHOWOPTIONS1 = "/GathererUI_showoptions";
 	SlashCmdList["GathererUI_HIDEOPTIONS"] = GathererUI_HideOptions;
 	SLASH_GathererUI_HIDEOPTIONS1 = "/GathererUI_hideoptions";
+	SlashCmdList["GathererUI_NODEFILTERS"] = GathererUI_ShowNodeFilters;
+	SLASH_GathererUI_NODEFILTERS1 = "/GathererUI_nodefilters";
 end
 
 function GathererUI_OnEvent()
@@ -148,6 +152,7 @@ end
 -- ******************************************************************
 function GathererUI_InitializeOptions()
 	local SETTINGS = Gatherer_Settings;
+	Gatherer_EnsureNodeVisibility();
 
 	if ( SETTINGS.showWorldMapFilters == 1 ) then
 		GathererWD_DropDownFilters:Show();
@@ -196,6 +201,292 @@ function GathererUI_InitializeOptions()
 	GathererUI_InitializeMenu();
 end
 
+local nodeFilterGroups = {
+	{key = "herbs", title = GATHERER_NODEFILTERS_HERBS},
+	{key = "ore", title = GATHERER_NODEFILTERS_ORE},
+	{key = "fish", title = GATHERER_NODEFILTERS_FISH},
+	{key = "other", title = GATHERER_NODEFILTERS_OTHER},
+};
+
+local fishNodeTypes = {
+	[TREASURE_SHELLFISHTRAP] = true,
+	[TREASURE_FISHNODE] = true,
+	[TREASURE_FISHWRECK] = true,
+	[TREASURE_FISHELEM] = true,
+};
+
+local nodeFilterControls = {};
+local nodeFilterRows = {herbs = {}, ore = {}, fish = {}, other = {}};
+
+local function GathererUI_GetNodeFilterGroups()
+	local items = {herbs = {}, ore = {}, fish = {}, other = {}};
+	for gatherType, nodeTypes in pairs(Gather_DB_IconIndex) do
+		for nodeType in pairs(nodeTypes) do
+			if (nodeType ~= "default") then
+				local group = "other";
+				if (gatherType == 1) then
+					group = "herbs";
+				elseif (gatherType == 2) then
+					group = "ore";
+				elseif (fishNodeTypes[nodeType]) then
+					group = "fish";
+				end
+				tinsert(items[group], {
+					gatherType = gatherType,
+					nodeType = nodeType,
+					iconType = Gatherer_EGatherType[gatherType],
+					label = Gatherer_GetMenuName(nodeType),
+					skillLevel = Gather_SkillLevel[nodeType],
+				});
+			end
+		end
+	end
+	tinsert(items.other, {
+		gatherType = 3,
+		nodeType = "default",
+		iconType = "Default",
+		label = Gatherer_GetMenuName("default"),
+		skillLevel = nil,
+	});
+	return items;
+end
+
+local function GathererUI_SortNodeFilterItems(rows)
+	if (Gatherer_Settings.nodeFilterSort == "name") then
+		table.sort(rows, function(a, b)
+			return a.item.label < b.item.label;
+		end);
+	else
+		table.sort(rows, function(a, b)
+			local aSkill = a.item.skillLevel;
+			local bSkill = b.item.skillLevel;
+			if (aSkill == bSkill) then
+				return a.item.label < b.item.label;
+			end
+			if (aSkill == nil) then return false; end
+			if (bSkill == nil) then return true; end
+			return aSkill < bSkill;
+		end);
+	end
+end
+
+function GathererUI_UpdateNodeFilterSortButton()
+	if (not GathererUI_NodeFiltersSortButton or not Gatherer_Settings) then return; end
+	if (Gatherer_Settings.nodeFilterSort == "name") then
+		GathererUI_NodeFiltersSortButton:SetText(GATHERER_NODEFILTERS_SORT_NAME);
+	else
+		GathererUI_NodeFiltersSortButton:SetText(GATHERER_NODEFILTERS_SORT_SKILL);
+	end
+end
+
+function GathererUI_ToggleNodeFilterSort()
+	if (Gatherer_Settings.nodeFilterSort == "name") then
+		Gatherer_Settings.nodeFilterSort = "skill";
+	else
+		Gatherer_Settings.nodeFilterSort = "name";
+	end
+	GathererUI_SortNodeFilterRows();
+end
+
+function GathererUI_SortNodeFilterRows()
+	if (not Gatherer_Settings) then return; end
+	for groupIndex = 1, table.getn(nodeFilterGroups) do
+		local group = nodeFilterGroups[groupIndex];
+		local rows = nodeFilterRows[group.key];
+		GathererUI_SortNodeFilterItems(rows);
+		for rowIndex = 1, table.getn(rows) do
+			local row = rows[rowIndex];
+			local y = -62 - (rowIndex - 1) * 18;
+			row.icon:ClearAllPoints();
+			row.icon:SetPoint("TOPLEFT", GathererUI_NodeFiltersContent, "TOPLEFT", row.x, y - 1);
+			row.label:ClearAllPoints();
+			row.label:SetPoint("TOPLEFT", GathererUI_NodeFiltersContent, "TOPLEFT", row.x + 17, y);
+			for _, display in pairs({"map", "minimap"}) do
+				local checkX = row.x + 112;
+				if (display == "minimap") then checkX = row.x + 148; end
+				row.checks[display]:ClearAllPoints();
+				row.checks[display]:SetPoint("TOPLEFT", GathererUI_NodeFiltersContent, "TOPLEFT", checkX, y + 3);
+			end
+		end
+	end
+	GathererUI_UpdateNodeFilterSortButton();
+end
+
+function GathererUI_RefreshNodeFilterDisplays()
+	Gatherer_EnsureNodeVisibility();
+	GatherMain_Draw();
+	Gatherer_OnUpdate(0, true);
+end
+
+function GathererUI_SetNodeVisibility(gatherType, nodeType, mapVisible, minimapVisible)
+	local visibility = Gatherer_Settings.nodeVisibility[gatherType][nodeType];
+	visibility.map = mapVisible;
+	visibility.minimap = minimapVisible;
+	if (Gatherer_Settings.interested and Gatherer_Settings.interested[gatherType]) then
+		Gatherer_Settings.interested[gatherType][nodeType] = mapVisible or minimapVisible;
+	end
+end
+
+function GathererUI_ResetNodeFilters(gatherType)
+	if (Gatherer_Settings.interested[gatherType]) then
+		for nodeType in pairs(Gatherer_Settings.interested[gatherType]) do
+			Gatherer_Settings.interested[gatherType][nodeType] = true;
+		end
+	end
+	for nodeType in pairs(Gather_DB_IconIndex[gatherType]) do
+		if (nodeType ~= "default") then
+			GathererUI_SetNodeVisibility(gatherType, nodeType, true, true);
+		end
+	end
+	GathererUI_UpdateNodeFilters();
+	GathererUI_RefreshNodeFilterDisplays();
+end
+
+function GathererUI_SetAllNodeVisibility(mapVisible, minimapVisible, groupKey)
+	local items = GathererUI_GetNodeFilterGroups();
+	for groupIndex = 1, table.getn(nodeFilterGroups) do
+		local group = nodeFilterGroups[groupIndex];
+		if (not groupKey or group.key == groupKey) then
+			for _, item in pairs(items[group.key]) do
+				GathererUI_SetNodeVisibility(item.gatherType, item.nodeType, mapVisible, minimapVisible);
+			end
+		end
+	end
+	GathererUI_UpdateNodeFilters();
+	GathererUI_RefreshNodeFilterDisplays();
+end
+
+function GathererUI_NodeFilter_OnClick()
+	local item = this.nodeFilterItem;
+	local display = this.nodeFilterDisplay;
+	local visibility = Gatherer_Settings.nodeVisibility[item.gatherType][item.nodeType];
+	visibility[display] = this:GetChecked() and true or false;
+	if (Gatherer_Settings.interested and Gatherer_Settings.interested[item.gatherType]) then
+		Gatherer_Settings.interested[item.gatherType][item.nodeType] = visibility.map or visibility.minimap;
+	end
+	GathererUI_RefreshNodeFilterDisplays();
+end
+
+function GathererUI_NodeFilterGroup_OnClick()
+	GathererUI_SetAllNodeVisibility(this.nodeFilterVisible, this.nodeFilterVisible, this.nodeFilterGroup);
+end
+
+function GathererUI_ShowNodeFilters()
+	if (not nodeFilterWindowInitialized) then
+		Gatherer_EnsureNodeVisibility();
+		GathererUI_CreateNodeFilterWindow();
+	end
+	GathererUI_NodeFiltersFrame:Show();
+end
+
+function GathererUI_CreateNodeFilterWindow()
+	if (nodeFilterWindowInitialized) then return; end
+	local scrollFrame = GathererUI_NodeFiltersScrollFrame;
+	local content = CreateFrame("Frame", "GathererUI_NodeFiltersContent", scrollFrame);
+	content:SetWidth(740);
+	scrollFrame:SetScrollChild(content);
+	GathererUI_NodeFiltersContent = content;
+
+	local allButton = CreateFrame("Button", "GathererUI_NodeFiltersShowAll", GathererUI_NodeFiltersFrame, "UIPanelButtonTemplate");
+	allButton:SetWidth(100);
+	allButton:SetHeight(22);
+	allButton:SetPoint("TOPLEFT", GathererUI_NodeFiltersFrame, "TOPLEFT", 18, -52);
+	allButton:SetText(GATHERER_NODEFILTERS_SHOW_ALL);
+	allButton:SetScript("OnClick", function()
+		GathererUI_SetAllNodeVisibility(true, true);
+	end);
+
+	local hideButton = CreateFrame("Button", "GathererUI_NodeFiltersHideAll", GathererUI_NodeFiltersFrame, "UIPanelButtonTemplate");
+	hideButton:SetWidth(100);
+	hideButton:SetHeight(22);
+	hideButton:SetPoint("LEFT", allButton, "RIGHT", 6, 0);
+	hideButton:SetText(GATHERER_NODEFILTERS_HIDE_ALL);
+	hideButton:SetScript("OnClick", function()
+		GathererUI_SetAllNodeVisibility(false, false);
+	end);
+	GathererUI_NodeFiltersSortButton:SetScript("OnClick", GathererUI_ToggleNodeFilterSort);
+
+	local items = GathererUI_GetNodeFilterGroups();
+	local maxRows = 0;
+	for groupIndex = 1, table.getn(nodeFilterGroups) do
+		local group = nodeFilterGroups[groupIndex];
+		local x = 8 + (groupIndex - 1) * 180;
+
+		local title = content:CreateFontString(nil, "ARTWORK", "GameFontNormal");
+		title:SetPoint("TOPLEFT", content, "TOPLEFT", x, -4);
+		title:SetText(group.title);
+
+		local showButton = CreateFrame("Button", nil, content, "UIPanelButtonTemplate");
+		showButton:SetWidth(61);
+		showButton:SetHeight(18);
+		showButton:SetPoint("TOPLEFT", content, "TOPLEFT", x, -22);
+		showButton:SetText(GATHERER_NODEFILTERS_SHOW);
+		showButton.nodeFilterGroup = group.key;
+		showButton.nodeFilterVisible = true;
+		showButton:SetScript("OnClick", GathererUI_NodeFilterGroup_OnClick);
+
+		local hideGroupButton = CreateFrame("Button", nil, content, "UIPanelButtonTemplate");
+		hideGroupButton:SetWidth(61);
+		hideGroupButton:SetHeight(18);
+		hideGroupButton:SetPoint("LEFT", showButton, "RIGHT", 2, 0);
+		hideGroupButton:SetText(GATHERER_NODEFILTERS_HIDE);
+		hideGroupButton.nodeFilterGroup = group.key;
+		hideGroupButton.nodeFilterVisible = false;
+		hideGroupButton:SetScript("OnClick", GathererUI_NodeFilterGroup_OnClick);
+
+		local mapLabel = content:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall");
+		mapLabel:SetPoint("TOPLEFT", content, "TOPLEFT", x + 117, -44);
+		mapLabel:SetText(GATHERER_NODEFILTERS_MAP);
+
+		local minimapLabel = content:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall");
+		minimapLabel:SetPoint("TOPLEFT", content, "TOPLEFT", x + 148, -44);
+		minimapLabel:SetText(GATHERER_NODEFILTERS_MINIMAP);
+
+		for index = 1, table.getn(items[group.key]) do
+			local item = items[group.key][index];
+			local texture = Gather_IconSet["iconic"][item.iconType][item.nodeType]
+				or Gather_IconSet["iconic"][item.iconType]["default"];
+			local icon = content:CreateTexture(nil, "ARTWORK");
+			icon:SetWidth(14);
+			icon:SetHeight(14);
+			icon:SetTexture(texture);
+
+			local label = content:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall");
+			label:SetWidth(95);
+			label:SetHeight(18);
+			label:SetText(item.label);
+			local row = {item = item, icon = icon, label = label, x = x, checks = {}};
+			tinsert(nodeFilterRows[group.key], row);
+
+			for _, display in pairs({"map", "minimap"}) do
+				local check = CreateFrame("CheckButton", nil, content, "UICheckButtonTemplate");
+				check:SetWidth(20);
+				check:SetHeight(20);
+				check.nodeFilterItem = item;
+				check.nodeFilterDisplay = display;
+				check:SetScript("OnClick", GathererUI_NodeFilter_OnClick);
+				row.checks[display] = check;
+				tinsert(nodeFilterControls, check);
+			end
+		end
+		maxRows = math.max(maxRows, table.getn(items[group.key]));
+	end
+
+	content:SetHeight(math.max(520, 70 + maxRows * 18));
+	GathererUI_SortNodeFilterRows();
+	GathererUI_UpdateNodeFilters();
+	nodeFilterWindowInitialized = true;
+end
+
+function GathererUI_UpdateNodeFilters()
+	if (not Gatherer_Settings or not GathererUI_NodeFiltersContent) then return; end
+	Gatherer_EnsureNodeVisibility();
+	for _, check in pairs(nodeFilterControls) do
+		local item = check.nodeFilterItem;
+		check:SetChecked(Gatherer_Settings.nodeVisibility[item.gatherType][item.nodeType][check.nodeFilterDisplay]);
+	end
+end
+
 -- ******************************************************************
 function GathererUI_InitializeMenu()
 
@@ -230,6 +521,9 @@ function GathererUI_InitializeMenu()
 			Gatherer_Value = "";
 		elseif ( gathermap_id == "search" ) then
 			button.SpellID = "search";
+			Gatherer_Value = "";
+		elseif ( gathermap_id == "nodefilters" ) then
+			button.SpellID = "filters";
 			Gatherer_Value = "";
 		else
 			Gatherer_Value = Gatherer_GetFilterVal(gathermap_id);
@@ -574,7 +868,14 @@ function GathererUIDropDownFilter_OnClick(filterValue, iconIndex, dropDownText)
 		Gatherer_Command(filterValue.." "..this.value);
 		GathererUI_InitializeMenu();
 	else
-		Gatherer_Settings.interested[iconIndex][this.value] = not this.checked;
+		local visible = not this.checked;
+		Gatherer_Settings.interested[iconIndex][this.value] = visible;
+		Gatherer_EnsureNodeVisibility();
+		if (Gatherer_Settings.nodeVisibility[iconIndex][this.value]) then
+			GathererUI_SetNodeVisibility(iconIndex, this.value, visible, visible);
+		end
+		GathererUI_UpdateNodeFilters();
+		GathererUI_RefreshNodeFilterDisplays();
 	end
 	GatherMain_Draw();
 end

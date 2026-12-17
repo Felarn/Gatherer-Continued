@@ -282,6 +282,11 @@
 					<Anchor point="TOP" relativeTo="GathererUI_PopupButton6" relativePoint="BOTTOM"/>
 				</Anchors>
 			</Button>
+			<Button name="GathererUI_PopupButton8" inherits="GathererUI_PopupButtonTemplate" id="17">
+				<Anchors>
+					<Anchor point="TOP" relativeTo="GathererUI_PopupButton7" relativePoint="BOTTOM"/>
+				</Anchors>
+			</Button>
 		</Frames>
 		<Scripts>
 			<OnShow>
@@ -895,14 +900,7 @@
 				</Anchors>
 				<Scripts>
 					<OnClick>
-						if ( Gatherer_Settings.interested  ) then
-							if ( Gatherer_Settings.interested[1] ) then
-								local i;
-								for i in Gatherer_Settings.interested[1] do
-									Gatherer_Settings.interested[1][i] = true;
-								end
-							end
-						end
+						GathererUI_ResetNodeFilters(1);
 					</OnClick>
 				</Scripts>
 			</Button>
@@ -919,14 +917,7 @@
 				</Anchors>
 				<Scripts>
 					<OnClick>
-						if ( Gatherer_Settings.interested ) then
-							if (  Gatherer_Settings.interested[2] ) then
-								local i;
-								for i in Gatherer_Settings.interested[2] do
-									Gatherer_Settings.interested[2][i] = true;
-								end
-							end
-						end
+						GathererUI_ResetNodeFilters(2);
 					</OnClick>
 				</Scripts>
 			</Button>
@@ -943,14 +934,7 @@
 				</Anchors>
 				<Scripts>
 					<OnClick>
-						if ( Gatherer_Settings.interested ) then
-							if (  Gatherer_Settings.interested[0] ) then
-								local i;
-								for i in Gatherer_Settings.interested[0] do
-									Gatherer_Settings.interested[0][i] = true;
-								end
-							end
-						end
+						GathererUI_ResetNodeFilters(0);
 					</OnClick>
 				</Scripts>
 			</Button>
@@ -1021,7 +1005,104 @@
 				</Scripts>
 			</CheckButton>
 
+			<Button name="GathererUI_NodeFiltersButton" text="GATHERER_NODEFILTERS_BUTTON" inherits="UIPanelButtonTemplate">
+				<Size>
+					<AbsDimension x="135" y="24"/>
+				</Size>
+				<Anchors>
+					<Anchor point="BOTTOMRIGHT" relativeTo="$parent" relativePoint="BOTTOMRIGHT">
+						<Offset>
+							<AbsDimension x="-10" y="10"/>
+						</Offset>
+					</Anchor>
+				</Anchors>
+				<Scripts>
+					<OnClick>
+						GathererUI_ShowNodeFilters();
+					</OnClick>
+				</Scripts>
+			</Button>
 		</Frames>
+	</Frame>
+
+	<Frame name="GathererUI_NodeFiltersFrame" toplevel="true" movable="true" enableMouse="true" frameStrata="DIALOG" hidden="true" parent="UIParent">
+		<Size>
+			<AbsDimension x="800" y="620"/>
+		</Size>
+		<Anchors>
+			<Anchor point="CENTER" relativeTo="UIParent" relativePoint="CENTER"/>
+		</Anchors>
+		<TitleRegion setAllPoints="true"/>
+		<Backdrop bgFile="Interface\DialogFrame\UI-DialogBox-Background" edgeFile="Interface\DialogFrame\UI-DialogBox-Border" tile="true">
+			<BackgroundInsets>
+				<AbsInset left="11" right="12" top="12" bottom="11"/>
+			</BackgroundInsets>
+			<TileSize>
+				<AbsValue val="32"/>
+			</TileSize>
+			<EdgeSize>
+				<AbsValue val="32"/>
+			</EdgeSize>
+		</Backdrop>
+		<Layers>
+			<Layer level="ARTWORK">
+				<FontString name="$parentTitle" inherits="GameFontNormal" text="GATHERER_NODEFILTERS_TITLE">
+					<Anchors>
+						<Anchor point="TOP" relativeTo="$parent" relativePoint="TOP">
+							<Offset>
+								<AbsDimension x="0" y="-18"/>
+							</Offset>
+						</Anchor>
+					</Anchors>
+				</FontString>
+			</Layer>
+		</Layers>
+		<Frames>
+			<Button name="$parentCloseButton" inherits="UIPanelCloseButton">
+				<Anchors>
+					<Anchor point="TOPRIGHT" relativeTo="$parent" relativePoint="TOPRIGHT">
+						<Offset>
+							<AbsDimension x="-5" y="-5"/>
+						</Offset>
+					</Anchor>
+				</Anchors>
+			</Button>
+			<Button name="GathererUI_NodeFiltersSortButton" text="GATHERER_NODEFILTERS_SORT_SKILL" inherits="UIPanelButtonTemplate">
+				<Size>
+					<AbsDimension x="210" y="22"/>
+				</Size>
+				<Anchors>
+					<Anchor point="TOPLEFT" relativeTo="$parent" relativePoint="TOPLEFT">
+						<Offset>
+							<AbsDimension x="230" y="-52"/>
+						</Offset>
+					</Anchor>
+				</Anchors>
+			</Button>
+			<ScrollFrame name="GathererUI_NodeFiltersScrollFrame" inherits="UIPanelScrollFrameTemplate">
+				<Size>
+					<AbsDimension x="770" y="500"/>
+				</Size>
+				<Anchors>
+					<Anchor point="TOPLEFT" relativeTo="$parent" relativePoint="TOPLEFT">
+						<Offset>
+							<AbsDimension x="14" y="-92"/>
+						</Offset>
+					</Anchor>
+				</Anchors>
+			</ScrollFrame>
+		</Frames>
+		<Scripts>
+			<OnShow>
+				GathererUI_UpdateNodeFilters();
+			</OnShow>
+			<OnMouseDown>
+				this:StartMoving();
+			</OnMouseDown>
+			<OnMouseUp>
+				this:StopMovingOrSizing();
+			</OnMouseUp>
+		</Scripts>
 	</Frame>
 
 

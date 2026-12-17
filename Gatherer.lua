@@ -160,6 +160,7 @@ function Gatherer_Command(command)
 		Gatherer_ChatPrint("  |cffffffff/gather mining (on|off|toggle|auto)|r |cff2040ff["..Gatherer_GetFilterVal("mining").."]|r - select whether to show mining data on the minimap");
 		Gatherer_ChatPrint("  |cffffffff/gather treasure (on|off|toggle|auto)|r |cff2040ff["..Gatherer_GetFilterVal("treasure").."]|r - select whether to show treasure data on the minimap");
 		Gatherer_ChatPrint("  |cffffffff/gather options|r - show/hide UI Options dialog.");
+		Gatherer_ChatPrint("  |cffffffff/gather filters|r - open node display filters.");
 		Gatherer_ChatPrint("  |cffffffff/gather report|r - show/hide report dialog.");
 		Gatherer_ChatPrint("  |cffffffff/gather search|r - show/hide search dialog.");
 		Gatherer_ChatPrint("  |cffffffff/gather loginfo (on|off)|r - show/hide logon information.");
@@ -172,6 +173,8 @@ function Gatherer_Command(command)
 		else
 			GathererUI_ShowOptions();
 		end
+	elseif (cmd == "filters") then
+		GathererUI_ShowNodeFilters();
 	elseif (cmd == "debug") then
 		if (not param or param == "" or param == "on") then
 			SETTINGS.debug = true;
@@ -636,6 +639,62 @@ function Gatherer_GetFilter(filter)
 	return filterVal;
 end
 
+function Gatherer_EnsureNodeVisibility()
+	if (not Gatherer_Settings.nodeVisibility) then
+		Gatherer_Settings.nodeVisibility = {};
+	end
+
+	for gatherType, nodeTypes in pairs(Gather_DB_IconIndex) do
+		if (not Gatherer_Settings.nodeVisibility[gatherType]) then
+			Gatherer_Settings.nodeVisibility[gatherType] = {};
+		end
+		for nodeType in pairs(nodeTypes) do
+			if (nodeType ~= "default") then
+				local visibility = Gatherer_Settings.nodeVisibility[gatherType][nodeType];
+				if (not visibility) then
+					visibility = {};
+					Gatherer_Settings.nodeVisibility[gatherType][nodeType] = visibility;
+				end
+				local defaultVisible = true;
+				local interested = Gatherer_Settings.interested and Gatherer_Settings.interested[gatherType];
+				if (interested) then
+					local hasInterestFilters = false;
+					for _ in pairs(interested) do
+						hasInterestFilters = true;
+						break;
+					end
+					if (hasInterestFilters) then
+						defaultVisible = interested[nodeType] == true
+							or (Gatherer_Settings.rareOre == 1 and interested[Gather_RareMatch[nodeType]] == true);
+					end
+				end
+				if (visibility.map == nil) then visibility.map = defaultVisible; end
+				if (visibility.minimap == nil) then visibility.minimap = defaultVisible; end
+			end
+		end
+	end
+
+	if (not Gatherer_Settings.nodeVisibility[3]) then
+		Gatherer_Settings.nodeVisibility[3] = {};
+	end
+	local defaultVisibility = Gatherer_Settings.nodeVisibility[3]["default"];
+	if (not defaultVisibility) then
+		defaultVisibility = {};
+		Gatherer_Settings.nodeVisibility[3]["default"] = defaultVisibility;
+	end
+	if (defaultVisibility.map == nil) then defaultVisibility.map = true; end
+	if (defaultVisibility.minimap == nil) then defaultVisibility.minimap = true; end
+end
+
+function Gatherer_IsNodeVisible(gatherType, nodeType, display)
+	local visibility = Gatherer_Settings.nodeVisibility;
+	if (visibility and visibility[gatherType] and visibility[gatherType][nodeType]
+		and visibility[gatherType][nodeType][display] ~= nil) then
+		return visibility[gatherType][nodeType][display];
+	end
+	return true;
+end
+
 function Gatherer_GetSkills()
 	local GatherExpandedHeaders = {};
 	local i, j;
@@ -1033,8 +1092,6 @@ function GatherMain_Draw()
 				local specificType = "";
 				local allowed = true;
 				local minSetSkillLevel = 0;
-				local idx_count=0;
-
 				specificType = Gatherer_FindOreType(gatherName);
 				if (specificType) then -- Ore
 					gatherType = 2;
@@ -1063,12 +1120,6 @@ function GatherMain_Draw()
 
 				-- extra filtering options
 				if (SETTINGS) then
-					if ( SETTINGS.interested and SETTINGS.interested[gatherType] ) then
-						for interest_index in SETTINGS.interested[gatherType] do
-							idx_count= idx_count +1;
-						end
-					end
-
 					if( gatherType == 2 ) then -- Ore
 						minSetSkillLevel = SETTINGS.minSetOreSkill;
 						if ( not minSetSkillLevel ) then minSetSkillLevel = -1; end
@@ -1088,14 +1139,11 @@ function GatherMain_Draw()
 					end
 				end
 
-				if ((allowed == true) and
-					((SETTINGS == nil) or
-					 (SETTINGS.interested == nil) or (idx_count == 0) or SETTINGS.interested[gatherType] == nil or
-					 (SETTINGS.interested[gatherType][specificType] == true or
-					  (SETTINGS.rareOre == 1 and SETTINGS.interested[gatherType][Gather_RareMatch[specificType]])
-					 )
-					)
-				) then
+				if (allowed == true) then
+					allowed = Gatherer_IsNodeVisible(gatherType, specificType, "map");
+				end
+
+				if (allowed == true) then
 					for hPos, gatherInfo in gatherData do
 						local convertedGatherType="";
 						local numGatherType, numGatherIcon;
@@ -1121,6 +1169,7 @@ function GatherMain_Draw()
 								mainNote:SetAlpha(0.8);
 							end
 
+							mainNote:ClearAllPoints();
 							mainNote:SetPoint("CENTER", "GathererMapOverlayFrame", "TOPLEFT", mnX, mnY);
 
 							if ( SETTINGS and SETTINGS.ToggleWorldNotes and SETTINGS.ToggleWorldNotes == 1)
@@ -1198,8 +1247,9 @@ function GatherMain_Draw()
 		end
 
 		local mainNote = getglobal("GatherMain"..i);
-		if ( mainNote and mainNote:IsShown() ) then
-			mainNote:SetPoint("CENTER", "GathererMapOverlayFrame", "TOPLEFT", Gatherer_WorldMapDetailFrameWidth+16, Gatherer_WorldMapDetailFrameHeight+16);
+		if ( mainNote ) then
+			mainNote:Hide();
+			mainNote:ClearAllPoints();
 		end
 	end
 
@@ -1261,15 +1311,7 @@ function Gatherer_FindClosest(num, interested)
 				specificType = "default";
 			end
 
-			local idx_count=0;
-
 			if (SETTINGS) then
-				if ( SETTINGS.interested and SETTINGS.interested[gatherType] ) then
-					for interest_index in SETTINGS.interested[gatherType] do
-						idx_count= idx_count +1;
-					end
-				end
-
 				if( gatherType == 2 ) then -- Ore
 					minSetSkillLevel = SETTINGS.minSetOreSkill;
 					if ( not minSetSkillLevel ) then minSetSkillLevel = -1; end
@@ -1288,14 +1330,11 @@ function Gatherer_FindClosest(num, interested)
 				end
 			end
 
-			if ((allowed == true) and
-				((SETTINGS == nil) or
-				 (SETTINGS.interested == nil) or (idx_count == 0) or SETTINGS.interested[gatherType] == nil or
-				 (SETTINGS.interested[gatherType][specificType] == true or
-				  (SETTINGS.rareOre == 1 and SETTINGS.interested[gatherType][Gather_RareMatch[specificType]])
-				 )
-				)
-			) then
+			if (allowed == true) then
+				allowed = Gatherer_IsNodeVisible(gatherType, specificType, "minimap");
+			end
+
+			if (allowed == true) then
 				local maxNum=100;
 				local gatherInfo;
 

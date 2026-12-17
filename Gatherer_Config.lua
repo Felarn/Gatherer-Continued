@@ -60,6 +60,8 @@ Default_Settings = {
 	["interested"] = {},
 	["filterRecording"] = {},
 	["filters"] = {},
+	["nodeVisibility"] = {},
+	["nodeFilterSort"] = "skill",
 
 	-- min skill filters
 	["minSetOreSkill"] = nil,
@@ -90,6 +92,7 @@ PerCharacter = {
 	"interested",
 	"filterRecording",
 	"filters",
+	"nodeVisibility",
 	"minSetOreSkill",
 	"minSetHerbSkill",
 }
@@ -112,6 +115,8 @@ function Load()
 			Gatherer_Settings[key] = value;
 		end
 	end
+
+	Gatherer_EnsureNodeVisibility();
 end
 
 --Save settings to the SavedVariables tables
